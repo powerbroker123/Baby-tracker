@@ -23,8 +23,12 @@
   <link rel="stylesheet" href="style.css">
 </head>
 <body class="home">
-  <header>
-    <h1 class="sr">Baby Tracker</h1>
+  <h1 class="sr">Baby Tracker</h1>
+  <fieldset class="seg kids" id="kids"><legend class="sr">Child</legend>
+    <label><input type="radio" name="child" value="a"><span id="name-a"></span></label>
+    <label><input type="radio" name="child" value="b"><span id="name-b"></span></label>
+  </fieldset>
+  <header id="log-header">
     <section class="last" aria-label="Time since last">
       <div class="tile feed"><span>Last feed</span><b id="last-feed">–</b><small id="last-feed-note"></small></div>
       <div class="tile both"><span>Last diaper</span><b id="last-diaper">–</b><small id="last-diaper-note"></small></div>
@@ -46,6 +50,7 @@
   <main>
     <section id="view-home">
       <div id="timers"></div>
+      <div id="day"></div>
       <p id="install" class="hint" hidden>
         <b>Before you start logging:</b> add this page to your Home Screen and open it from there.
         Entries saved here in the browser won't carry over.
@@ -65,7 +70,11 @@
         <label><input type="radio" name="unit" value="oz"><span>Ounces</span></label>
         <label><input type="radio" name="unit" value="ml"><span>Millilitres</span></label>
       </fieldset>
-      <button class="wide" id="export">Export to spreadsheet</button>
+      <form id="names" autocomplete="off">
+        <label class="field"><span>First tab</span><input name="a" type="text" maxlength="20" placeholder="Newborn"></label>
+        <label class="field"><span>Second tab</span><input name="b" type="text" maxlength="20" placeholder="10 months"></label>
+      </form>
+      <button class="wide" id="export"></button>
       <section id="sync-box" aria-label="Two phones"></section>
     </section>
   </main>
@@ -78,6 +87,11 @@
     <button class="both" data-act="both"><i aria-hidden="true">💧💩</i>Both</button>
     <button class="feed half" data-act="feed"><i aria-hidden="true">🍼</i>Feed</button>
     <button class="nap half" data-act="nap"><i aria-hidden="true">😴</i><span id="nap-label">Nap</span></button>
+  </section>
+
+  <section class="day-pad" id="day-pad" aria-label="Log the day" hidden>
+    <button class="nap" id="day-next"></button>
+    <button id="day-earlier">Woke up earlier</button>
   </section>
 
   <nav aria-label="Screens">

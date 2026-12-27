@@ -47,6 +47,8 @@ export function kindOf(e) {
   return e.pee && e.poop ? 'both' : e.poop ? 'poop' : 'pee';
 }
 
+// The log also holds the older child's days and the children's names.
+export const isLog = (e) => ['diaper', 'feed', 'nap'].includes(e.type);
 export const isTimed = (kind) => kind === 'left' || kind === 'right' || kind === 'nap';
 export const isRunning = (e) => !e.deleted && isTimed(kindOf(e)) && e.end == null;
 export const visible = (entries) => entries.filter((e) => !e.deleted);
@@ -147,6 +149,10 @@ export function isValid(e) {
   if (!e || typeof e.id !== 'string' || !/^[0-9A-Za-z-]{1,64}$/.test(e.id)) return false;
   if (!time(e.start) || !(e.end === null || time(e.end)) || !time(e.updatedAt)) return false;
   if (typeof e.deleted !== 'boolean') return false;
+  if (e.type === 'day') {
+    return ['nap1Start', 'nap1End', 'nap2Start', 'nap2End', 'bed'].every((k) => e[k] === null || time(e[k]));
+  }
+  if (e.type === 'names') return [e.a, e.b].every((n) => typeof n === 'string' && n.length <= 20);
   if (e.type === 'diaper') return typeof e.pee === 'boolean' && typeof e.poop === 'boolean';
   if (e.type === 'feed' && e.method === 'bottle') return Number.isFinite(e.ml);
   return e.type === 'nap' || (e.type === 'feed' && ['left', 'right'].includes(e.method));

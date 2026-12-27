@@ -6,6 +6,10 @@ import { isValid } from './core.js';
 import { newCode, readCode, keysFrom, encrypt, decrypt } from './crypto.js';
 import { config, emulator } from './firebase-config.js';
 
+// Raise this whenever the app learns a new type of entry. A phone running an
+// older version skips types it doesn't know; after updating, it reads the
+// shared log from the start once and picks up what it skipped.
+const FORMAT = 2;
 const RETRY = 20000;
 const PATIENCE = 20000;
 // Re-read a little on each connection, in case server times arrive out of order.
@@ -97,6 +101,7 @@ function failed(s, err) {
 async function start() {
   const saved = code();
   if (!saved) return;
+  if (store.getSync().format !== FORMAT) store.putSync({ ...store.getSync(), format: FORMAT, seen: 0 });
   const s = { ...(await keysFrom(saved)), live: false, problem: null, stopListening: null };
   if (saved !== code()) return;
   session = s;
@@ -213,7 +218,7 @@ async function sendOne(s, fb, db, entry) {
 
 // ---------- Sharing, joining, stopping ----------
 async function begin(saved) {
-  store.putSync({ code: saved, sent: {}, seen: 0 });
+  store.putSync({ code: saved, format: FORMAT, sent: {}, seen: 0 });
   await start();
 }
 

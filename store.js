@@ -63,7 +63,7 @@ export function mergeRemote(incoming) {
   return changed;
 }
 
-// { code, sent: { entry id: version the server has }, seen: newest server time }
+// { code, format, sent: { entry id: version the server has }, seen: newest server time }
 export function getSync() {
   try { return JSON.parse(localStorage.getItem(SYNC)) || {}; } catch { return {}; }
 }
@@ -84,7 +84,7 @@ export function markSent(pairs, seen) {
 export function getSettings() {
   let saved = {};
   try { saved = JSON.parse(localStorage.getItem(SETTINGS)) || {}; } catch { /* use defaults */ }
-  return { theme: 'auto', unit: 'oz', ...saved };
+  return { theme: 'auto', unit: 'oz', child: 'a', ...saved };
 }
 
 export function putSettings(change) {

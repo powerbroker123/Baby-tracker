@@ -1,4 +1,5 @@
 import * as core from './core.js';
+import * as plan from './schedule.js';
 import * as store from './store.js';
 import * as sync from './sync.js';
 
@@ -6,7 +7,8 @@ const { KINDS, kindOf, isRunning, isTimed } = core;
 const $ = (id) => document.getElementById(id);
 const sheet = $('sheet');
 
-let entries = store.getEntries();
+let all = store.getEntries(); // everything saved
+let entries = all.filter(core.isLog); // the newborn's log
 let settings = store.getSettings();
 let view = 'home';
 
@@ -26,7 +28,7 @@ function toast(text, canUndo) {
 
 // Every change goes through here, so every change can be undone.
 function commit(changed, message) {
-  const before = changed.map((e) => entries.find((x) => x.id === e.id) || { ...e, deleted: true });
+  const before = changed.map((e) => all.find((x) => x.id === e.id) || { ...e, deleted: true });
   if (!save(changed)) return false;
   undoList = before;
   toast(message, true);
@@ -300,6 +302,7 @@ function tick() {
   document.querySelectorAll('[data-since]').forEach((el) => {
     el.textContent = core.formatClock(now - Number(el.dataset.since));
   });
+  drawDay();
   if (core.dayStart(now) !== drawnDay) drawHistory();
 }
 
@@ -318,11 +321,20 @@ function drawHistory() {
   const yesterday = core.dayStart(drawnDay - 1);
   const dayName = (day) => (day === drawnDay ? 'Today' : day === yesterday ? 'Yesterday'
     : new Date(day).toLocaleDateString([], { weekday: 'long', month: 'short', day: 'numeric' }));
-  const days = new Map();
+  if (settings.child === 'b') {
+    $('history').innerHTML = days().map((d) => {
+      const nap = (n) => (d[`nap${n}Start`] == null ? '' : `<small>Nap ${n}: ${clock(d[`nap${n}Start`])}${
+        d[`nap${n}End`] == null ? '' : ` to ${clock(d[`nap${n}End`])}, ${core.formatSpan(d[`nap${n}End`] - d[`nap${n}Start`])}`}</small>`);
+      return `<h2>${dayName(core.dayStart(d.start))}</h2><ul><li><button data-day="${d.id}"><span class="what">Woke up ${clock(d.start)}${
+        nap(1)}${nap(2)}${d.bed == null ? '' : `<small>Bedtime: ${clock(d.bed)}</small>`}</span></button></li></ul>`;
+    }).join('') || '<p class="hint">Nothing here yet. Enter a wake-up time on Home to start.</p>';
+    return;
+  }
+  const byDay = new Map();
   for (const e of core.visible(entries).sort((a, b) => b.start - a.start)) {
     const day = core.dayStart(e.start);
-    if (!days.has(day)) days.set(day, []);
-    days.get(day).push(e);
+    if (!byDay.has(day)) byDay.set(day, []);
+    byDay.get(day).push(e);
   }
   const row = (e) => {
     const kind = kindOf(e);
@@ -332,14 +344,16 @@ function drawHistory() {
     return `<li><button data-edit="${e.id}"><span class="dot ${KINDS[kind].color}"></span>
       <span class="what">${KINDS[kind].label}${note && `<small>${note}</small>`}</span><time>${clock(e.start)}</time></button></li>`;
   };
-  $('history').innerHTML = days.size
-    ? [...days].map(([day, list]) => `<h2>${dayName(day)}</h2><ul>${list.map(row).join('')}</ul>`).join('')
+  $('history').innerHTML = byDay.size
+    ? [...byDay].map(([day, list]) => `<h2>${dayName(day)}</h2><ul>${list.map(row).join('')}</ul>`).join('')
     : '<p class="hint">Nothing here yet. Tap a button on Home to log the first one.</p>';
 }
 
 function refresh() {
-  entries = store.getEntries();
+  all = store.getEntries();
+  entries = all.filter(core.isLog);
   settings = store.getSettings();
+  drawKids();
   drawTimers();
   drawHistory();
   tick();
@@ -348,6 +362,7 @@ function refresh() {
 document.querySelector('main').onclick = (ev) => {
   const b = ev.target.closest('button');
   if (!b) return;
+  if (b.dataset.day) return openDay(all.find((d) => d.id === b.dataset.day));
   const entry = entries.find((e) => e.id === (b.dataset.edit || b.dataset.stop));
   if (!entry) return;
   if (b.dataset.stop) stop(entry);
@@ -359,15 +374,161 @@ document.querySelector('nav').onclick = (ev) => {
   const b = ev.target.closest('button');
   if (!b) return;
   view = b.dataset.view;
-  for (const name of ['home', 'history', 'settings']) $(`view-${name}`).hidden = name !== view;
-  $('pad').hidden = view !== 'home';
-  document.body.classList.toggle('home', view === 'home');
+  layout();
   document.querySelectorAll('nav button').forEach((x) => {
     if (x === b) x.setAttribute('aria-current', 'page');
     else x.removeAttribute('aria-current');
   });
   document.querySelector('main').scrollTop = 0;
 };
+
+// ---------- Two children ----------
+// 'a' is the newborn's full log, 'b' the older child's nap plan.
+function layout() {
+  const b = settings.child === 'b';
+  const home = view === 'home';
+  for (const name of ['home', 'history', 'settings']) $(`view-${name}`).hidden = name !== view;
+  $('log-header').hidden = b;
+  $('timers').hidden = b;
+  $('day').hidden = !b;
+  $('add').hidden = b;
+  $('pad').hidden = b || !home;
+  $('day-pad').hidden = !b || !home;
+  document.body.className = `${home ? 'home ' : ''}kid-${settings.child}`;
+}
+
+const names = () => {
+  const saved = all.find((e) => e.type === 'names' && !e.deleted);
+  return { a: saved?.a || 'Newborn', b: saved?.b || '10 months', saved };
+};
+
+function drawKids() {
+  const { a, b, saved } = names();
+  set('name-a', a);
+  set('name-b', b);
+  set('export', `Export ${settings.child === 'b' ? b : a} to spreadsheet`);
+  document.querySelectorAll('[name=child]').forEach((x) => { x.checked = x.value === settings.child; });
+  for (const k of ['a', 'b']) {
+    const input = $('names').elements[k];
+    if (input !== document.activeElement) input.value = saved?.[k] ?? '';
+  }
+  layout();
+}
+
+$('kids').onchange = (ev) => {
+  try { store.putSettings({ child: ev.target.value }); } catch { /* still switches for now */ }
+  settings.child = ev.target.value;
+  drawKids();
+  drawHistory();
+  tick();
+  document.querySelector('main').scrollTop = 0;
+};
+
+$('names').onsubmit = (ev) => { ev.preventDefault(); document.activeElement.blur(); };
+$('names').onchange = () => {
+  const f = $('names').elements;
+  commit([{ id: 'names', type: 'names', start: 1, end: null, a: f.a.value.trim(), b: f.b.value.trim() }], 'Names saved');
+};
+
+const days = () => all.filter((e) => e.type === 'day' && !e.deleted).sort((a, b) => b.start - a.start);
+const today = () => days().find((d) => d.id === plan.dayId(Date.now()));
+
+const STEP_TEXT = {
+  nap1Start: { next: 'Nap 1', button: 'Start nap 1', done: 'Nap 1 started' },
+  nap1End: { next: 'Nap 1 so far', button: 'Woke from nap 1', done: 'Nap 1 ended' },
+  nap2Start: { next: 'Nap 2', button: 'Start nap 2', done: 'Nap 2 started' },
+  nap2End: { next: 'Nap 2 so far', button: 'Woke from nap 2', done: 'Nap 2 ended' },
+  bed: { next: 'Bedtime', button: 'Asleep for the night', done: 'Bedtime saved' },
+};
+
+let drawnPlan = null;
+function drawDay() {
+  const now = Date.now();
+  const day = today();
+  const step = day && plan.nextStep(day, now);
+  $('day-earlier').hidden = Boolean(day);
+  $('day-next').hidden = Boolean(day) && !step;
+  set('day-next', day ? STEP_TEXT[step]?.button ?? '' : 'Woke up now');
+
+  let html = '<p class="hint">Enter the morning wake-up time to see today\'s naps and bedtime.</p>';
+  if (day) {
+    const t = plan.planDay(day, now);
+    const row = (label, note, when) =>
+      `<li><button data-day="${day.id}"><span>${label}<small>${note}</small></span><span class="when">${when}</span></button></li>`;
+    const nap = (n) => {
+      const [from, to] = [`nap${n}Start`, `nap${n}End`];
+      const note = plan.napping(day) === to ? 'Napping now'
+        : day[from] == null ? `Planned, ${core.formatSpan(t[to] - t[from])}` : `Slept ${core.formatSpan(t[to] - t[from])}`;
+      return row(`Nap ${n}`, note, `${clock(t[from])} to ${clock(t[to])}`);
+    };
+    let headline;
+    if (!step) headline = '<span>Asleep for the night</span><b>Good night</b>';
+    else if (plan.napping(day)) {
+      headline = `<span>${STEP_TEXT[step].next}</span><b>${core.formatSpan(now - day[step.replace('End', 'Start')])}</b><span>Planned wake-up ${clock(t[step])}</span>`;
+    } else {
+      const left = t[step] - now;
+      headline = `<span>${STEP_TEXT[step].next} at ${clock(t[step])}</span><b>${
+        left >= core.MIN ? `in ${core.formatSpan(left)}` : left > -core.MIN ? 'Now' : `${core.formatSpan(-left)} ago`}</b>`;
+    }
+    html = `<div class="next">${headline}</div><ul class="plan">${row('Woke up', 'Tap to change', clock(day.start))}${nap(1)}${nap(2)}${
+      row('Bedtime', day.bed == null ? 'Planned' : 'Done', clock(t.bed))}</ul>`;
+  }
+  // Redraw only when something changed, so a tap is never interrupted.
+  if (html !== drawnPlan) $('day').innerHTML = drawnPlan = html;
+}
+
+$('day-next').onclick = () => {
+  if (Date.now() - (lastTap.day || 0) < 700) return;
+  lastTap.day = Date.now();
+  const now = lastTap.day - (lastTap.day % core.MIN); // whole minutes, so lengths match the times shown
+  const day = today();
+  if (!day) return commit([plan.blankDay(now)], `Woke up, ${clock(now)}`);
+  const step = plan.nextStep(day, now);
+  if (step) commit([{ ...day, [step]: now }], `${STEP_TEXT[step].done}, ${clock(now)}`);
+};
+$('day-earlier').onclick = () => openDay(null);
+
+function openDay(day) {
+  const base = day ?? plan.blankDay(Date.now());
+  const text = (t) => (t == null ? '' : core.toInput(t).slice(11));
+  const field = (key, label) =>
+    `<label class="field"><span>${label}</span><input type="time" name="${key}" value="${text(base[key])}"></label>`;
+  openSheet(`<h2>${day ? 'Edit day' : 'Wake-up time'}</h2><form id="day-form" novalidate>
+    ${field('start', 'Woke up')}
+    ${day ? `<div class="pair">${field('nap1Start', 'Nap 1 start')}${field('nap1End', 'Nap 1 end')}${
+      field('nap2Start', 'Nap 2 start')}${field('nap2End', 'Nap 2 end')}</div>${field('bed', 'Bedtime')}
+      <p class="hint">Leave a time empty to use the plan.</p>` : ''}
+    <p class="error" id="problem" role="alert"></p>
+    <div class="row"><button type="button" data-close>Cancel</button><button class="strong">Save</button></div>
+    ${day ? '<div class="row"><button type="button" class="danger" id="delete">Delete day</button></div>' : ''}</form>`);
+  const f = $('day-form').elements;
+  $('day-form').onchange = () => { $('problem').textContent = ''; };
+  $('day-form').onsubmit = (ev) => {
+    ev.preventDefault();
+    const next = { ...base };
+    for (const key of day ? ['start', ...plan.STEPS] : ['start']) {
+      const value = f[key].value;
+      if (value === text(base[key])) continue; // unchanged, so keep the exact time
+      if (!value) { next[key] = null; continue; }
+      const [h, m] = value.split(':').map(Number);
+      const at = new Date(base.start);
+      at.setHours(h, m, 0, 0);
+      // A bedtime in the small hours belongs to the night after.
+      if (key === 'bed' && next.start != null && at.getTime() < next.start) at.setDate(at.getDate() + 1);
+      next[key] = at.getTime();
+    }
+    const problem = next.start == null ? 'Enter the wake-up time.' : plan.problemWithDay(next, Date.now());
+    if (problem) { $('problem').textContent = problem; return; }
+    sheet.close();
+    commit([next], day ? 'Day changed' : `Woke up, ${clock(next.start)}`);
+  };
+  if (day) {
+    $('delete').onclick = () => {
+      sheet.close();
+      commit([{ ...day, deleted: true }], 'Day deleted');
+    };
+  }
+}
 
 // ---------- Settings ----------
 const systemDark = matchMedia('(prefers-color-scheme: dark)');
@@ -390,9 +551,10 @@ for (const name of ['theme', 'unit']) {
 }
 
 $('export').onclick = async () => {
-  if (!core.visible(entries).length) return toast('Nothing to export yet', false);
-  const name = `baby-tracker-${core.fileDate(Date.now())}.csv`;
-  const file = new File([core.toCSV(entries)], name, { type: 'text/csv' });
+  const b = settings.child === 'b';
+  if (!(b ? days() : core.visible(entries)).length) return toast('Nothing to export yet', false);
+  const name = `baby-tracker-${b ? 'naps-' : ''}${core.fileDate(Date.now())}.csv`;
+  const file = new File([b ? plan.daysToCSV(days()) : core.toCSV(entries)], name, { type: 'text/csv' });
   if (navigator.canShare?.({ files: [file] })) {
     try {
       await navigator.share({ files: [file] });

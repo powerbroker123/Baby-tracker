@@ -43,6 +43,24 @@ button:active { filter: brightness(.88); }
 .feed { --c: var(--feed); } .nap { --c: var(--nap); }
 .strong { background: var(--strong); color: var(--on-strong); }
 
+/* Child switch */
+.kids { margin: 0; flex-wrap: nowrap; }
+.kids label { flex: 1 1 0; min-width: 0; }
+.kids label span { min-height: 42px; border-width: 0; display: block; line-height: 42px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Older child's day */
+.next { background: var(--nap); color: var(--on); border-radius: 18px; padding: 14px 16px; margin-bottom: 8px; }
+.next span { display: block; font-size: 17px; }
+.next b { display: block; font-size: 34px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.plan { list-style: none; padding: 0; background: var(--card); border-radius: 16px; overflow: hidden; }
+.plan li + li { border-top: 1px solid var(--line); }
+.plan button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 58px; padding: 6px 14px; border-radius: 0; text-align: left; }
+.plan small { display: block; font-size: 14px; font-weight: 400; color: var(--soft); }
+.plan .when { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.day-pad { display: grid; gap: 8px; }
+.day-pad .nap { min-height: 104px; background: var(--nap); color: var(--on); border-radius: 22px; font-size: 24px; }
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 10px; }
+
 /* Time since last + today */
 header { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .last { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -63,7 +81,7 @@ main { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: tou
 .hint b { color: var(--text); }
 
 /* On Home, the big buttons take all the space the timers don't need */
-.home main { flex: 0 1 auto; }
+.home.kid-a main { flex: 0 1 auto; }
 
 /* Running timers */
 #timers { display: grid; gap: 8px; }
@@ -142,6 +160,8 @@ dialog h2 { font-size: 21px; margin-bottom: 12px; }
 .danger { color: var(--bad); }
 
 @media (max-height: 700px) {
+  .pad { grid-auto-rows: minmax(68px, 1fr); }
+  .pad i { font-size: 26px; }
   .timer { padding: 6px; }
   .timer .stop { min-height: 48px; }
   .timer .info b { font-size: 26px; }

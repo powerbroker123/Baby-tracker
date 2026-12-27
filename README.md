@@ -5,6 +5,7 @@ A one-handed diaper, feed and nap log for your phone. It works offline, and entr
 - `index.html`, `style.css`: the screen
 - `app.js`: what the buttons do
 - `core.js`: totals, time-since and export calculations
+- `schedule.js`: the older child's nap plan. **Wake windows and nap lengths are at the top.**
 - `store.js`: saving on the phone
 - `sync.js`, `crypto.js`: two-phone sync through Firebase, encrypted with the private code
 - `firestore.rules`: who may read and write online. Paste into Firebase after changing it.
