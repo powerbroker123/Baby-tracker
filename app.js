@@ -164,7 +164,9 @@ function openFeed() {
   };
   openSheet(`<h2>Feed</h2><div class="choices">${side('left', 'Left')}${side('right', 'Right')}
     <button class="full" data-feed="bottle">Bottle<small>Choose an amount</small></button></div>
+    <div class="row"><button id="past-feed">Forgot to start the timer?</button></div>
     <div class="row"><button data-close>Cancel</button></div>`);
+  $('past-feed').onclick = openPastNursing;
   sheet.querySelectorAll('[data-feed]').forEach((b) => {
     b.onclick = () => {
       const kind = b.dataset.feed;
@@ -174,6 +176,73 @@ function openFeed() {
       else startFeed(kind, {}, `${KINDS[kind].label} started, ${clock(Date.now())}`);
     };
   });
+}
+
+// For a nursing nobody timed: minutes on each side and when it finished.
+function openPastNursing() {
+  const opened = Date.now();
+  const endText = core.toInput(opened);
+  const side = (name, label) => `<li><span>${label}</span>
+    <button type="button" data-side="${name}" data-by="-5" aria-label="5 minutes less, ${label}">−</button>
+    <input name="${name}" type="text" inputmode="numeric" maxlength="3" value="0" aria-label="${label} minutes">
+    <button type="button" data-side="${name}" data-by="5" aria-label="5 minutes more, ${label}">+</button></li>`;
+  openSheet(`<h2>Add a past nursing</h2><form id="past" novalidate>
+    <p class="group-title">Minutes on each side</p>
+    <ul class="lengths">${side('left', 'Left')}${side('right', 'Right')}</ul>
+    <fieldset class="seg" id="first-side"><legend>Which side was first?</legend>
+      <label><input type="radio" name="first" value="left" checked><span>Left</span></label>
+      <label><input type="radio" name="first" value="right"><span>Right</span></label></fieldset>
+    <label class="field"><span>Finished at</span><input type="datetime-local" name="end" value="${endText}"></label>
+    <p class="hint" id="past-note"></p>
+    <p class="error" id="problem" role="alert"></p>
+    <div class="row"><button type="button" data-close>Cancel</button><button class="strong">Save</button></div></form>`);
+  const form = $('past');
+  const f = form.elements;
+  const read = () => {
+    const minutes = (v) => (v.trim() === '' ? 0 : /^\d+$/.test(v.trim()) ? Number(v) : NaN);
+    return {
+      left: minutes(f.left.value),
+      right: minutes(f.right.value),
+      end: f.end.value === endText ? opened : new Date(f.end.value).getTime(),
+    };
+  };
+  const show = () => {
+    const { left, right, end } = read();
+    $('problem').textContent = '';
+    $('first-side').hidden = !(left > 0 && right > 0);
+    const total = left + right;
+    $('past-note').textContent = total > 0 && Number.isFinite(end)
+      ? `Started ${clock(end - total * core.MIN)}, ${core.formatSpan(total * core.MIN)} in total.`
+      : 'Still nursing? Start the timer instead, then tap its time to correct the start.';
+  };
+  form.oninput = show;
+  form.onclick = (ev) => {
+    const { side: name, by } = ev.target.closest('[data-side]')?.dataset ?? {};
+    if (!name) return;
+    f[name].value = Math.min(180, Math.max(0, (read()[name] || 0) + Number(by)));
+    show();
+  };
+  form.onsubmit = (ev) => {
+    ev.preventDefault();
+    const now = Date.now();
+    const { left, right, end } = read();
+    const say = (text) => { $('problem').textContent = text; };
+    if (!(left <= 180 && right <= 180)) return say('Enter whole minutes, up to 180 a side.');
+    if (left + right === 0) return say('Enter the minutes for at least one side.');
+    const made = core.pastNursing(left, right, f.first.value, end)
+      .map((s) => make(s.kind, { start: s.start, end: s.end }));
+    const problem = made.map((e) => core.problemWith(e, entries, now)).find(Boolean);
+    if (problem) return say(problem);
+    const clash = core.nursingBetween(entries, made[0].start, end, now);
+    if (clash) {
+      return say(core.isRunning(clash) ? 'A nursing timer is running. Tap its time on Home to correct the start.'
+        : `This overlaps a feed already saved at ${clock(clash.start)}. You can change that one in History.`);
+    }
+    sheet.close();
+    const parts = made.map((e) => `${e.method} ${core.formatSpan(e.end - e.start)}`).join(', ');
+    commit(made, `Nursing added: ${parts}`);
+  };
+  show();
 }
 
 const lastBottleMl = () => core.visible(entries)

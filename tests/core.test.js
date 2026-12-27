@@ -50,6 +50,21 @@ test('ounces survive being stored as ml', () => {
   for (let oz = 0.5; oz <= 12; oz += 0.5) assert.equal(c.toUnit(c.fromUnit(oz, 'oz'), 'oz'), oz);
 });
 
+test('a past nursing becomes back-to-back sides that count as one feed', () => {
+  const sides = c.pastNursing(10, 5, 'right', at(3, 15));
+  assert.deepEqual(sides, [
+    { kind: 'right', start: at(3), end: at(3, 5) }, { kind: 'left', start: at(3, 5), end: at(3, 15) }]);
+  const list = sides.map((s) => entry(s.kind, s.start, { end: s.end }));
+  const s = c.summarize(list, at(4));
+  assert.equal(s.today.feeds, 1);
+  assert.equal(s.lastFeed.start, at(3));
+  assert.equal(s.today.nursingMs, 15 * c.MIN);
+  assert.equal(c.pastNursing(0, 5, 'left', at(3)).length, 1);
+  assert.ok(c.nursingBetween(list, at(3, 10), at(3, 30), at(4)));
+  assert.ok(!c.nursingBetween(list, at(3, 15), at(3, 30), at(4)));
+  assert.ok(c.nursingBetween([entry('left', at(3))], at(3, 30), at(3, 40), at(4)));
+});
+
 test('bad entries are refused', () => {
   const now = at(12);
   const bad = (e, all = []) => c.problemWith(e, all, now);

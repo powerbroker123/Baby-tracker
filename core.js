@@ -111,6 +111,22 @@ export function summarize(entries, now) {
   };
 }
 
+// Turns "10 minutes left, 5 right, finished at 3:15" into one or two sides, back to back.
+export function pastNursing(leftMin, rightMin, first, end) {
+  const sides = [{ kind: 'left', ms: leftMin * MIN }, { kind: 'right', ms: rightMin * MIN }];
+  if (first === 'right') sides.reverse();
+  let start = end - (leftMin + rightMin) * MIN;
+  return sides.filter((s) => s.ms > 0).map(({ kind, ms }) => {
+    const side = { kind, start, end: start + ms };
+    start = side.end;
+    return side;
+  });
+}
+
+// A nursing entry already in the log that covers part of this time, or undefined.
+export const nursingBetween = (entries, from, to, now) => visible(entries).find((e) =>
+  ['left', 'right'].includes(kindOf(e)) && e.start < to && finish(e, now) > from);
+
 // ---------- Text ----------
 export function formatSpan(ms) {
   const mins = Math.floor(Math.max(0, ms) / MIN);
