@@ -50,6 +50,7 @@ header { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .tile span, .tile small { display: block; font-size: 13px; color: var(--soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile small { min-height: 1.35em; }
 .tile b { display: block; font-size: clamp(19px, 6vw, 25px); line-height: 1.25; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tile b.long { font-size: clamp(16px, 5vw, 21px); line-height: 1.55; }
 .totals { background: var(--card); border-radius: 16px; padding: 8px 12px; }
 .totals h2 { font-size: 13px; font-weight: 600; color: var(--soft); }
 .totals dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 8px; }

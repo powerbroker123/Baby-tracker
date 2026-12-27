@@ -279,9 +279,13 @@ function tick() {
     ? `${clock(s.lastFeed.start)} ${{ left: 'Left', right: 'Right', bottle: 'Bottle' }[s.lastFeed.kind]}` : 'None yet');
   set('last-diaper', s.lastDiaper ? since(s.lastDiaper.start) : '–');
   set('last-diaper-note', s.lastDiaper ? `${clock(s.lastDiaper.start)} ${KINDS[kindOf(s.lastDiaper)].label}` : 'None yet');
-  set('last-nap', s.napRunning ? 'Asleep' : s.lastNap ? since(s.lastNap.end) : '–');
+  set('last-nap-label', s.napRunning ? 'Asleep for' : s.lastNap ? 'Awake for' : 'Last nap');
+  set('last-nap', s.napRunning ? since(s.napRunning.start) : s.lastNap ? since(s.lastNap.end) : '–');
   set('last-nap-note', s.napRunning ? `Since ${clock(s.napRunning.start)}`
-    : s.lastNap ? `Woke ${clock(s.lastNap.end)}` : 'None yet');
+    : s.lastNap ? `Slept ${core.formatSpan(s.lastNap.end - s.lastNap.start)}` : 'None yet');
+
+  // '10h 45m' is too wide for its square at full size.
+  document.querySelectorAll('.tile b').forEach((b) => b.classList.toggle('long', b.textContent.length > 6));
 
   set('t-pee', String(s.today.pee));
   set('t-poop', String(s.today.poop));
