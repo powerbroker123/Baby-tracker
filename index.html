@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Baby Tracker</title>
+  <meta name="description" content="One-tap diaper, feed and nap log.">
+  <meta name="theme-color" content="#17120f">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Baby">
+  <meta name="format-detection" content="telephone=no">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon-192.png">
+  <script>
+    // Runs before anything is drawn, so a dark screen never flashes white.
+    try {
+      document.documentElement.dataset.theme =
+        JSON.parse(localStorage.getItem('baby-tracker:settings:v1')).theme || 'auto';
+    } catch (e) { document.documentElement.dataset.theme = 'auto'; }
+  </script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1 class="sr">Baby Tracker</h1>
+    <section class="last" aria-label="Time since last">
+      <div class="tile feed"><span>Last feed</span><b id="last-feed">–</b><small id="last-feed-note"></small></div>
+      <div class="tile both"><span>Last diaper</span><b id="last-diaper">–</b><small id="last-diaper-note"></small></div>
+      <div class="tile nap"><span>Last nap</span><b id="last-nap">–</b><small id="last-nap-note"></small></div>
+    </section>
+    <section class="totals" aria-label="Today's totals">
+      <h2>Today</h2>
+      <dl>
+        <div><dt>Pee</dt><dd id="t-pee"></dd></div>
+        <div><dt>Poop</dt><dd id="t-poop"></dd></div>
+        <div><dt>Feeds</dt><dd id="t-feeds"></dd></div>
+        <div><dt>Bottle</dt><dd id="t-bottle"></dd></div>
+        <div><dt>Nursing</dt><dd id="t-nursing"></dd></div>
+        <div><dt>Naps</dt><dd id="t-nap"></dd></div>
+      </dl>
+    </section>
+  </header>
+
+  <main>
+    <section id="view-home">
+      <div id="timers"></div>
+      <p id="install" class="hint" hidden>
+        <b>Before you start logging:</b> add this page to your Home Screen and open it from there.
+        Entries saved here in the browser won't carry over.
+      </p>
+    </section>
+    <section id="view-history" hidden>
+      <button class="wide" id="add">Add an entry I forgot</button>
+      <div id="history"></div>
+    </section>
+    <section id="view-settings" hidden>
+      <fieldset class="seg"><legend>Appearance</legend>
+        <label><input type="radio" name="theme" value="auto"><span>Match phone</span></label>
+        <label><input type="radio" name="theme" value="dark"><span>Dark</span></label>
+        <label><input type="radio" name="theme" value="light"><span>Light</span></label>
+      </fieldset>
+      <fieldset class="seg"><legend>Bottle amounts</legend>
+        <label><input type="radio" name="unit" value="oz"><span>Ounces</span></label>
+        <label><input type="radio" name="unit" value="ml"><span>Millilitres</span></label>
+      </fieldset>
+      <button class="wide" id="export">Export to spreadsheet</button>
+      <p class="hint">Entries are saved only on this phone. Deleting the app deletes them, so export a copy now and then.</p>
+    </section>
+  </main>
+
+  <div id="toast-slot"><div id="toast" role="status" hidden><span id="toast-text"></span><button id="undo">Undo</button></div></div>
+
+  <section class="pad" id="pad" aria-label="Log something">
+    <button class="pee" data-act="pee"><i aria-hidden="true">💧</i>Pee</button>
+    <button class="poop" data-act="poop"><i aria-hidden="true">💩</i>Poop</button>
+    <button class="both" data-act="both"><i aria-hidden="true">💧💩</i>Both</button>
+    <button class="feed half" data-act="feed"><i aria-hidden="true">🍼</i>Feed</button>
+    <button class="nap half" data-act="nap"><i aria-hidden="true">😴</i><span id="nap-label">Nap</span></button>
+  </section>
+
+  <nav aria-label="Screens">
+    <button data-view="home" aria-current="page">Home</button>
+    <button data-view="history">History</button>
+    <button data-view="settings">Settings</button>
+  </nav>
+
+  <dialog id="sheet"></dialog>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
