@@ -34,6 +34,19 @@ test('the next step follows the clock when nothing is logged', () => {
   assert.equal(next(21, 0, day({ bed: at(20) })), null);
 });
 
+test('changed lengths move the plan and the next step', () => {
+  const longer = { ...p.PLAN, nap1Start: 3.25 * 3600000, nap2End: 45 * 60000 };
+  const t = p.planDay(day(), at(8), longer);
+  assert.deepEqual([t.nap1Start, t.nap1End, t.nap2Start, t.nap2End, t.bed],
+    [at(10, 15), at(11, 45), at(15, 15), at(16), at(20)]);
+  assert.equal(p.nextStep(day(), at(11, 40)), 'nap2Start');
+  assert.equal(p.nextStep(day(), at(11, 40), longer), 'nap1Start');
+  assert.equal(p.changeLength(p.LENGTH_STEP, -p.LENGTH_STEP), p.LENGTH_STEP);
+  const saved = { id: 'plan', type: 'plan', start: 1, end: null, deleted: false, updatedAt: 1, ...longer };
+  assert.ok(isValid(saved));
+  assert.ok(!isValid({ ...saved, bed: 0 }));
+});
+
 test('bad days are refused', () => {
   assert.equal(p.problemWithDay(day({ nap1Start: at(10), nap1End: at(11) }), at(12)), null);
   assert.ok(p.problemWithDay(day({ nap1Start: at(6) }), at(12)));

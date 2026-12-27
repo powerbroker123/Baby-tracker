@@ -1,6 +1,6 @@
 // Keeps a copy of the app on the phone so it opens instantly and offline.
 // Change VERSION whenever any app file changes, or phones keep the old copy.
-const VERSION = 'baby-tracker-5';
+const VERSION = 'baby-tracker-6';
 const FILES = ['./', 'index.html', 'style.css', 'app.js', 'core.js', 'store.js', 'schedule.js',
   'sync.js', 'crypto.js', 'firebase-config.js', 'vendor/firebase.js',
   'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];

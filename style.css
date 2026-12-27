@@ -54,8 +54,17 @@ button:active { filter: brightness(.88); }
 .next b { display: block; font-size: 34px; line-height: 1.2; font-variant-numeric: tabular-nums; }
 .plan { list-style: none; padding: 0; background: var(--card); border-radius: 16px; overflow: hidden; }
 .plan li + li { border-top: 1px solid var(--line); }
-.plan button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 58px; padding: 6px 14px; border-radius: 0; text-align: left; }
+.plan button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; min-height: 48px; padding: 3px 14px; border-radius: 0; line-height: 1.25; text-align: left; }
 .plan small { display: block; font-size: 14px; font-weight: 400; color: var(--soft); }
+.plan .awake button { background: var(--bg); box-shadow: inset 0 0 0 1px var(--line); font-weight: 500; }
+.lengths { list-style: none; padding: 0; margin-bottom: 14px; }
+.lengths li { display: flex; align-items: center; gap: 8px; background: var(--card); padding: 5px 5px 5px 14px; }
+.lengths li:first-child { border-radius: 16px 16px 0 0; } .lengths li:last-child { border-radius: 0 0 16px 16px; }
+.lengths li + li { border-top: 1px solid var(--line); }
+.lengths span { flex: 1; font-weight: 600; }
+.lengths output { min-width: 68px; text-align: center; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lengths button { width: 52px; padding: 0; font-size: 26px; background: var(--bg); }
+.group-title { font-size: 15px; font-weight: 400; color: var(--soft); padding: 0 4px 4px; }
 .plan .when { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .day-pad { display: grid; gap: 8px; }
 .day-pad .nap { min-height: 104px; background: var(--nap); color: var(--on); border-radius: 22px; font-size: 24px; }

@@ -4,7 +4,8 @@
 //   end: null, nap1Start, nap1End, nap2Start, nap2End, bed } (null = not logged).
 import { HOUR, MIN, fileDate } from './core.js';
 
-// Change these as the wake windows get longer.
+// How long after the step before each step comes. These are the starting values;
+// changes made in Settings are saved as one entry: { id: 'plan', type: 'plan', ... }.
 export const PLAN = {
   nap1Start: 3 * HOUR, // awake
   nap1End: 1.5 * HOUR, // asleep
@@ -13,6 +14,11 @@ export const PLAN = {
   bed: 4 * HOUR, // awake
 };
 export const STEPS = Object.keys(PLAN);
+export const LENGTH_NAMES = {
+  nap1Start: 'Wake window 1', nap1End: 'Nap 1', nap2Start: 'Wake window 2', nap2End: 'Nap 2', bed: 'Wake window 3',
+};
+export const LENGTH_STEP = 15 * MIN;
+export const changeLength = (ms, by) => Math.min(12 * HOUR, Math.max(LENGTH_STEP, ms + by));
 
 export const dayId = (t) => `day-${fileDate(t)}`;
 export const blankDay = (wake) => ({
@@ -21,11 +27,11 @@ export const blankDay = (wake) => ({
 
 // Every time of the day: what was logged where known, otherwise counted on from
 // the step before. A nap still going past its planned end pushes the rest back.
-export function planDay(day, now) {
+export function planDay(day, now, lengths = PLAN) {
   const times = {};
   let t = day.start;
   for (const step of STEPS) {
-    let next = day[step] ?? t + PLAN[step];
+    let next = day[step] ?? t + lengths[step];
     if (day[step] == null && step === napping(day)) next = Math.max(next, now);
     times[step] = t = next;
   }
@@ -41,11 +47,11 @@ export function napping(day) {
 
 // What happens next. Logging naps is optional: one that wasn't logged is taken
 // to have gone to plan once its time has passed.
-export function nextStep(day, now) {
+export function nextStep(day, now, lengths = PLAN) {
   if (day.bed != null) return null;
   const going = napping(day);
   if (going) return going;
-  const times = planDay(day, now);
+  const times = planDay(day, now, lengths);
   if (day.nap1Start == null && day.nap2Start == null && now < times.nap1End) return 'nap1Start';
   if (day.nap2Start == null && now < times.nap2End) return 'nap2Start';
   return 'bed';

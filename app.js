@@ -412,6 +412,7 @@ function drawKids() {
     const input = $('names').elements[k];
     if (input !== document.activeElement) input.value = saved?.[k] ?? '';
   }
+  drawLengths();
   layout();
 }
 
@@ -441,25 +442,61 @@ const STEP_TEXT = {
   bed: { next: 'Bedtime', button: 'Asleep for the night', done: 'Bedtime saved' },
 };
 
+const lengths = () => {
+  const saved = all.find((e) => e.type === 'plan' && !e.deleted);
+  return Object.fromEntries(plan.STEPS.map((s) => [s, saved?.[s] ?? plan.PLAN[s]]));
+};
+
+function drawLengths() {
+  const box = $('lengths');
+  box.hidden = settings.child !== 'b';
+  if (!box.firstChild) {
+    box.innerHTML = `<h2 class="group-title">Wake windows and naps</h2><ul class="lengths">${plan.STEPS.map((s) => {
+      const name = plan.LENGTH_NAMES[s];
+      return `<li><span>${name}</span><button data-length="${s}" data-by="-1" aria-label="Shorter ${name}">−</button>
+        <output id="length-${s}"></output><button data-length="${s}" data-by="1" aria-label="Longer ${name}">+</button></li>`;
+    }).join('')}</ul>`;
+  }
+  const now = lengths();
+  for (const s of plan.STEPS) set(`length-${s}`, core.formatSpan(now[s]));
+}
+
+$('lengths').onclick = (ev) => {
+  const { length, by } = ev.target.closest('button')?.dataset ?? {};
+  if (!length) return;
+  const old = lengths();
+  const next = plan.changeLength(old[length], Number(by) * plan.LENGTH_STEP);
+  if (next === old[length]) return;
+  commit([{ id: 'plan', type: 'plan', start: 1, end: null, ...old, [length]: next }],
+    `${plan.LENGTH_NAMES[length]} is now ${core.formatSpan(next)}`);
+};
+
 let drawnPlan = null;
 function drawDay() {
   const now = Date.now();
   const day = today();
-  const step = day && plan.nextStep(day, now);
+  const step = day && plan.nextStep(day, now, lengths());
   $('day-earlier').hidden = Boolean(day);
   $('day-next').hidden = Boolean(day) && !step;
   set('day-next', day ? STEP_TEXT[step]?.button ?? '' : 'Woke up now');
 
   let html = '<p class="hint">Enter the morning wake-up time to see today\'s naps and bedtime.</p>';
   if (day) {
-    const t = plan.planDay(day, now);
-    const row = (label, note, when) =>
-      `<li><button data-day="${day.id}"><span>${label}<small>${note}</small></span><span class="when">${when}</span></button></li>`;
+    const t = plan.planDay(day, now, lengths());
+    const row = (label, note, when, look = '') =>
+      `<li class="${look}"><button data-day="${day.id}"><span>${label}<small>${note}</small></span><span class="when">${when}</span></button></li>`;
     const nap = (n) => {
       const [from, to] = [`nap${n}Start`, `nap${n}End`];
       const note = plan.napping(day) === to ? 'Napping now'
         : day[from] == null ? `Planned, ${core.formatSpan(t[to] - t[from])}` : `Slept ${core.formatSpan(t[to] - t[from])}`;
       return row(`Nap ${n}`, note, `${clock(t[from])} to ${clock(t[to])}`);
+    };
+    // From waking up to the next sleep. 'from' is the wake-up, 'to' the sleep.
+    const awake = (n, from, to) => {
+      const [a, b] = [from === 'start' ? day.start : t[from], t[to]];
+      const note = day[from] != null && day[to] != null ? `Awake ${core.formatSpan(b - a)}`
+        : step === to && now >= a ? 'Awake now' : `Planned, ${core.formatSpan(b - a)}`;
+      return row(`Wake window ${n}`, note, `${clock(a)} to ${clock(b)}`, 'awake');
     };
     let headline;
     if (!step) headline = '<span>Asleep for the night</span><b>Good night</b>';
@@ -470,7 +507,8 @@ function drawDay() {
       headline = `<span>${STEP_TEXT[step].next} at ${clock(t[step])}</span><b>${
         left >= core.MIN ? `in ${core.formatSpan(left)}` : left > -core.MIN ? 'Now' : `${core.formatSpan(-left)} ago`}</b>`;
     }
-    html = `<div class="next">${headline}</div><ul class="plan">${row('Woke up', 'Tap to change', clock(day.start))}${nap(1)}${nap(2)}${
+    html = `<div class="next">${headline}</div><ul class="plan">${row('Woke up', 'Tap to change', clock(day.start))}${awake(1, 'start', 'nap1Start')}${nap(1)}${
+      awake(2, 'nap1End', 'nap2Start')}${nap(2)}${awake(3, 'nap2End', 'bed')}${
       row('Bedtime', day.bed == null ? 'Planned' : 'Done', clock(t.bed))}</ul>`;
   }
   // Redraw only when something changed, so a tap is never interrupted.
@@ -483,7 +521,7 @@ $('day-next').onclick = () => {
   const now = lastTap.day - (lastTap.day % core.MIN); // whole minutes, so lengths match the times shown
   const day = today();
   if (!day) return commit([plan.blankDay(now)], `Woke up, ${clock(now)}`);
-  const step = plan.nextStep(day, now);
+  const step = plan.nextStep(day, now, lengths());
   if (step) commit([{ ...day, [step]: now }], `${STEP_TEXT[step].done}, ${clock(now)}`);
 };
 $('day-earlier').onclick = () => openDay(null);

@@ -9,7 +9,7 @@ import { config, emulator } from './firebase-config.js';
 // Raise this whenever the app learns a new type of entry. A phone running an
 // older version skips types it doesn't know; after updating, it reads the
 // shared log from the start once and picks up what it skipped.
-const FORMAT = 2;
+const FORMAT = 3;
 const RETRY = 20000;
 const PATIENCE = 20000;
 // Re-read a little on each connection, in case server times arrive out of order.

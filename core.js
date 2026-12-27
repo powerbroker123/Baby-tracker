@@ -152,6 +152,9 @@ export function isValid(e) {
   if (e.type === 'day') {
     return ['nap1Start', 'nap1End', 'nap2Start', 'nap2End', 'bed'].every((k) => e[k] === null || time(e[k]));
   }
+  if (e.type === 'plan') {
+    return ['nap1Start', 'nap1End', 'nap2Start', 'nap2End', 'bed'].every((k) => time(e[k]) && e[k] <= 12 * HOUR);
+  }
   if (e.type === 'names') return [e.a, e.b].every((n) => typeof n === 'string' && n.length <= 20);
   if (e.type === 'diaper') return typeof e.pee === 'boolean' && typeof e.poop === 'boolean';
   if (e.type === 'feed' && e.method === 'bottle') return Number.isFinite(e.ml);
