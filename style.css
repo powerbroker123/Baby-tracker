@@ -60,6 +60,9 @@ main { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: tou
 .hint { font-size: 15px; color: var(--soft); padding: 8px 4px; }
 .hint b { color: var(--text); }
 
+/* On Home, the big buttons take all the space the timers don't need */
+.home main { flex: 0 1 auto; }
+
 /* Running timers */
 #timers { display: grid; gap: 8px; }
 .timer { display: flex; align-items: stretch; gap: 8px; background: var(--c); color: var(--on); border-radius: 18px; padding: 8px; }
@@ -74,10 +77,10 @@ main { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: tou
 #toast button { background: none; font-size: 18px; text-decoration: underline; text-underline-offset: 3px; min-width: 84px; }
 
 /* Big buttons */
-.pad { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
-.pad button { grid-column: span 2; height: clamp(76px, 13dvh, 116px); padding: 0; background: var(--c); color: var(--on); border-radius: 22px; font-size: 20px; }
+.pad { flex: 1 0 auto; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); grid-auto-rows: minmax(clamp(76px, 13dvh, 116px), 1fr); gap: 8px; }
+.pad button { grid-column: span 2; padding: 0; background: var(--c); color: var(--on); border-radius: 22px; font-size: 22px; }
 .pad .half { grid-column: span 3; }
-.pad i { display: block; font-style: normal; font-size: 28px; line-height: 1.25; }
+.pad i { display: block; font-style: normal; font-size: clamp(28px, 4.6dvh, 40px); line-height: 1.25; white-space: nowrap; }
 
 nav { display: grid; grid-template-columns: repeat(3, 1fr); }
 nav button { background: none; color: var(--soft); font-size: 16px; }
@@ -120,6 +123,15 @@ dialog h2 { font-size: 21px; margin-bottom: 12px; }
 .field input { display: block; width: 100%; min-width: 0; min-height: 52px; font: inherit; color: inherit; background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 0 12px; -webkit-appearance: none; appearance: none; }
 .check { display: flex; align-items: center; gap: 12px; min-height: 48px; margin-bottom: 8px; }
 .check input { width: 26px; height: 26px; accent-color: var(--strong); }
+.picks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.picks button { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 56px; padding: 0 4px; font-size: 16px; border: 2px solid var(--line); }
+.picks button[aria-pressed='true'] { background: var(--strong); color: var(--on-strong); border-color: var(--strong); }
+.picks button:last-of-type:nth-of-type(3n+1) { grid-column: 1 / -1; }
+.swatch { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 1px solid #8a7d74; }
+.swatch.yellow { background: #e3b730; } .swatch.green { background: #5d7a35; } .swatch.brown { background: #7a4b26; }
+.swatch.orange { background: #d9812e; } .swatch.black { background: #15110f; } .swatch.red { background: #b3261e; } .swatch.pale { background: #dedbd2; }
+.warning { color: var(--bad); font-weight: 600; font-size: 15px; }
+.warning:empty { display: none; }
 .error { color: var(--bad); font-weight: 600; min-height: 1.4em; }
 .danger { color: var(--bad); }
 

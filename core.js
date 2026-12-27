@@ -2,7 +2,7 @@
 //
 // An entry looks like this (all times are milliseconds since 1970, amounts are ml):
 //   { id, type: 'diaper' | 'feed' | 'nap', start, end,
-//     pee, poop,                               // diapers
+//     pee, poop, consistency, color,           // diapers (last two: poops only, optional)
 //     method: 'left' | 'right' | 'bottle', ml, // feeds
 //     createdAt, updatedAt, deleted, deviceId } // used when syncing two phones
 // A nap or nursing entry whose end is null is a timer that is still running.
@@ -22,6 +22,24 @@ export const KINDS = {
   bottle: { label: 'Bottle', icon: '🍼', color: 'feed', fields: { type: 'feed', method: 'bottle' } },
   nap: { label: 'Nap', icon: '😴', color: 'nap', fields: { type: 'nap' } },
 };
+
+export const CONSISTENCIES = {
+  watery: 'Watery', seedy: 'Seedy', soft: 'Soft', mucus: 'Mucus', firm: 'Firm', hard: 'Hard',
+};
+export const COLORS = {
+  yellow: 'Yellow', green: 'Green', brown: 'Brown', orange: 'Orange', black: 'Black', red: 'Red', pale: 'White/gray',
+};
+
+// 'Seedy, Yellow', or '' when nothing was picked.
+export const poopNote = (e) =>
+  (e.poop ? [CONSISTENCIES[e.consistency], COLORS[e.color]].filter(Boolean).join(', ') : '');
+
+export function colorWarning(color) {
+  if (color === 'red') return 'Red can be blood. Call your doctor about it.';
+  if (color === 'pale') return 'White or gray poop needs a prompt call to your doctor.';
+  if (color === 'black') return 'Black is normal in the first few days. After that, call your doctor.';
+  return '';
+}
 
 export function kindOf(e) {
   if (e.type === 'nap') return 'nap';
@@ -144,7 +162,7 @@ export function problemWith(entry, entries, now) {
 
 export function toCSV(entries) {
   const header = ['Date', 'Start time', 'End date', 'End time', 'Type', 'Detail', 'Pee', 'Poop',
-    'Minutes', 'Amount (oz)', 'Amount (ml)'];
+    'Minutes', 'Amount (oz)', 'Amount (ml)', 'Consistency', 'Color'];
   const rows = visible(entries).sort((a, b) => a.start - b.start).map((e) => {
     const kind = kindOf(e);
     const start = new Date(e.start);
@@ -156,6 +174,7 @@ export function toCSV(entries) {
       e.type === 'diaper' ? Number(e.pee) : '', e.type === 'diaper' ? Number(e.poop) : '',
       end ? Math.round((e.end - e.start) / MIN) : '',
       kind === 'bottle' ? toUnit(e.ml, 'oz') : '', kind === 'bottle' ? toUnit(e.ml, 'ml') : '',
+      (e.poop && CONSISTENCIES[e.consistency]) || '', (e.poop && COLORS[e.color]) || '',
     ];
   });
   // The leading mark tells Excel the file is UTF-8.

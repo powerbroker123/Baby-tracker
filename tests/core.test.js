@@ -66,6 +66,16 @@ test('export has one row per entry, oldest first', () => {
   const rows = c.toCSV([
     entry('nap', at(9), { end: at(10, 5) }), entry('bottle', at(8), { ml: c.fromUnit(4, 'oz') }),
   ]).trim().split('\r\n');
-  assert.equal(rows[1], '2026-03-10,08:00,,,Feed,Bottle,,,,4,118');
-  assert.equal(rows[2], '2026-03-10,09:00,2026-03-10,10:05,Nap,Nap,,,65,,');
+  assert.equal(rows[1], '2026-03-10,08:00,,,Feed,Bottle,,,,4,118,,');
+  assert.equal(rows[2], '2026-03-10,09:00,2026-03-10,10:05,Nap,Nap,,,65,,,,');
+});
+
+test('poop details show in notes and export, and are optional', () => {
+  const full = entry('both', at(8), { consistency: 'seedy', color: 'pale' });
+  assert.equal(c.poopNote(full), 'Seedy, White/gray');
+  assert.equal(c.poopNote(entry('poop', at(8))), '');
+  assert.match(c.toCSV([full]), /Diaper,Both,1,1,,,,Seedy,White\/gray/);
+  assert.match(c.toCSV([entry('poop', at(8))]), /Diaper,Poop,0,1,,,,,\r\n/);
+  for (const color of ['red', 'pale', 'black']) assert.ok(c.colorWarning(color));
+  assert.equal(c.colorWarning('yellow'), '');
 });

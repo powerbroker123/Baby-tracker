@@ -57,7 +57,8 @@ const make = (kind, extra = {}) =>
 const summary = () => core.summarize(entries, Date.now());
 
 function logDiaper(kind) {
-  commit([make(kind)], `${KINDS[kind].label} saved, ${clock(Date.now())}`);
+  const entry = make(kind);
+  if (commit([entry], `${KINDS[kind].label} saved, ${clock(entry.start)}`) && entry.poop) openPoop(entry);
 }
 
 function stop(entry) {
@@ -100,6 +101,51 @@ function openSheet(html) {
   sheet.querySelectorAll('[data-close]').forEach((b) => { b.onclick = () => sheet.close(); });
 }
 sheet.addEventListener('click', (ev) => { if (ev.target === sheet) sheet.close(); });
+
+// Consistency and color buttons. Tapping the picked one again clears it.
+function pickers(box, picked, onPick) {
+  const group = (name, title, options) => `<fieldset class="picks"><legend>${title}</legend>${
+    Object.entries(options).map(([value, label]) => `<button type="button" data-pick="${name}" data-value="${value}">${
+      name === 'color' ? `<i class="swatch ${value}"></i>` : ''}${label}</button>`).join('')}</fieldset>`;
+  box.innerHTML = `${group('consistency', 'Consistency', core.CONSISTENCIES)}${group('color', 'Color', core.COLORS)}
+    <p class="warning" role="status"></p>`;
+  const show = () => {
+    box.querySelectorAll('[data-pick]').forEach((b) =>
+      b.setAttribute('aria-pressed', picked[b.dataset.pick] === b.dataset.value));
+    box.querySelector('.warning').textContent = core.colorWarning(picked.color);
+  };
+  box.onclick = (ev) => {
+    const b = ev.target.closest('[data-pick]');
+    if (!b) return;
+    const { pick, value } = b.dataset;
+    picked[pick] = picked[pick] === value ? null : value;
+    show();
+    onPick?.();
+  };
+  show();
+}
+
+// The poop is already saved. Each pick is saved as it is tapped, so closing
+// this any way at all loses nothing. Undo afterwards removes the whole diaper.
+function openPoop(entry) {
+  const undoWhole = undoList;
+  const label = KINDS[kindOf(entry)].label;
+  const picked = { consistency: null, color: null };
+  let saved = true;
+  clearTimeout(toastTimer);
+  openSheet(`<h2>${label} saved. Add details?</h2><div id="picks"></div>
+    <div class="row"><button class="strong" id="poop-done" data-close>Skip</button></div>`);
+  pickers($('picks'), picked, () => {
+    saved = save([{ ...entry, ...picked }]);
+    $('poop-done').textContent = picked.consistency || picked.color ? 'Done' : 'Skip';
+  });
+  sheet.addEventListener('close', () => {
+    if (!saved) return;
+    undoList = undoWhole;
+    const note = core.poopNote({ ...entry, ...picked });
+    toast(`${label} saved, ${note || clock(entry.start)}`, true);
+  }, { once: true });
+}
 
 function openFeed() {
   const running = summary().nursingRunning;
@@ -163,6 +209,7 @@ function openEditor(entry) {
   openSheet(`<h2>${entry ? 'Edit entry' : 'Add entry'}</h2><form id="editor" novalidate>
     <fieldset class="seg"><legend>What</legend>${Object.keys(KINDS).map((k) =>
       `<label><input type="radio" name="kind" value="${k}" ${k === kind ? 'checked' : ''}><span>${short[k] || KINDS[k].label}</span></label>`).join('')}</fieldset>
+    <div id="picks"></div>
     <label class="field"><span id="start-label">Time</span><input type="datetime-local" name="start" value="${startText}"></label>
     <label class="field" id="end-field"><span>End</span><input type="datetime-local" name="end" value="${endText}"></label>
     <label class="check" id="going-field"><input type="checkbox" name="going" ${entry && isRunning(entry) ? 'checked' : ''}>Still going</label>
@@ -174,7 +221,10 @@ function openEditor(entry) {
 
   const form = $('editor');
   const f = form.elements;
+  const picked = { consistency: entry?.consistency ?? null, color: entry?.color ?? null };
+  pickers($('picks'), picked);
   const layout = () => {
+    $('picks').hidden = !KINDS[f.kind.value].fields.poop;
     const timed = isTimed(f.kind.value);
     $('start-label').textContent = timed ? 'Start' : 'Time';
     $('going-field').hidden = !timed;
@@ -186,7 +236,7 @@ function openEditor(entry) {
 
   form.onsubmit = (ev) => {
     ev.preventDefault();
-    const picked = f.kind.value;
+    const kindNow = f.kind.value;
     // The picker drops seconds, so keep the exact time unless it was changed.
     const read = (input, original, text) =>
       (original != null && input.value === text ? original : new Date(input.value).getTime());
@@ -194,17 +244,18 @@ function openEditor(entry) {
       ? entry.ml : core.fromUnit(Number(f.amount.value.replace(',', '.')), unit);
     const next = {
       id: entry?.id ?? store.newId(),
-      ...KINDS[picked].fields,
+      ...KINDS[kindNow].fields,
       start: read(f.start, entry?.start, startText),
-      end: isTimed(picked) && !f.going.checked ? read(f.end, entry?.end, endText) : null,
-      ...(picked === 'bottle' && { ml: amount }),
+      end: isTimed(kindNow) && !f.going.checked ? read(f.end, entry?.end, endText) : null,
+      ...(kindNow === 'bottle' && { ml: amount }),
+      ...(KINDS[kindNow].fields.poop && picked),
     };
     // Same minute for start and end, where only one side kept its seconds.
     if (next.end != null && next.end < next.start && f.start.value === f.end.value) next.end = next.start;
     const problem = core.problemWith(next, entries, Date.now());
     if (problem) { $('problem').textContent = problem; return; }
     sheet.close();
-    commit([next], entry ? 'Entry changed' : `${KINDS[picked].label} added`);
+    commit([next], entry ? 'Entry changed' : `${KINDS[kindNow].label} added`);
   };
   if (entry) {
     $('delete').onclick = () => {
@@ -270,7 +321,7 @@ function drawHistory() {
   const row = (e) => {
     const kind = kindOf(e);
     const note = kind === 'bottle' ? core.formatAmount(e.ml, settings.unit)
-      : !isTimed(kind) ? '' : isRunning(e) ? 'Still going'
+      : !isTimed(kind) ? core.poopNote(e) : isRunning(e) ? 'Still going'
         : `${core.formatSpan(e.end - e.start)}, until ${clock(e.end)}`;
     return `<li><button data-edit="${e.id}"><span class="dot ${KINDS[kind].color}"></span>
       <span class="what">${KINDS[kind].label}${note && `<small>${note}</small>`}</span><time>${clock(e.start)}</time></button></li>`;
@@ -304,6 +355,7 @@ document.querySelector('nav').onclick = (ev) => {
   view = b.dataset.view;
   for (const name of ['home', 'history', 'settings']) $(`view-${name}`).hidden = name !== view;
   $('pad').hidden = view !== 'home';
+  document.body.classList.toggle('home', view === 'home');
   document.querySelectorAll('nav button').forEach((x) => {
     if (x === b) x.setAttribute('aria-current', 'page');
     else x.removeAttribute('aria-current');
