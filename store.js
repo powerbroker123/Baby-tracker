@@ -1,10 +1,9 @@
-// The only file that knows where data is kept. To sync two phones later, send
-// and receive entries here: for each id, keep the copy with the newest
-// updatedAt. Deleted entries stay in the list (deleted: true) so that a delete
-// can reach the other phone too.
+// The only file that knows where data is kept on the phone. Deleted entries stay
+// in the list (deleted: true) so that a delete can reach the other phone too.
 
 const ENTRIES = 'baby-tracker:entries:v1';
 const SETTINGS = 'baby-tracker:settings:v1';
+const SYNC = 'baby-tracker:sync:v1';
 const DEVICE = 'baby-tracker:device';
 
 export function newId() {
@@ -46,6 +45,40 @@ export function putEntries(changed) {
     });
   }
   localStorage.setItem(ENTRIES, JSON.stringify([...byId.values()]));
+}
+
+// Takes in entries from the other phone, keeping whichever copy is newest.
+// Returns true if anything on this phone changed.
+export function mergeRemote(incoming) {
+  const byId = new Map(getEntries().map((e) => [e.id, e]));
+  let changed = false;
+  for (const e of incoming) {
+    const mine = byId.get(e.id);
+    if (mine && mine.updatedAt > e.updatedAt) continue;
+    if (mine && JSON.stringify(mine) === JSON.stringify(e)) continue;
+    byId.set(e.id, e);
+    changed = true;
+  }
+  if (changed) localStorage.setItem(ENTRIES, JSON.stringify([...byId.values()]));
+  return changed;
+}
+
+// { code, sent: { entry id: version the server has }, seen: newest server time }
+export function getSync() {
+  try { return JSON.parse(localStorage.getItem(SYNC)) || {}; } catch { return {}; }
+}
+
+export function putSync(value) {
+  if (value) localStorage.setItem(SYNC, JSON.stringify(value));
+  else localStorage.removeItem(SYNC);
+}
+
+export function markSent(pairs, seen) {
+  const sync = getSync();
+  if (!sync.code) return;
+  sync.sent = { ...sync.sent, ...Object.fromEntries(pairs) };
+  if (seen) sync.seen = seen;
+  putSync(sync);
 }
 
 export function getSettings() {

@@ -31,7 +31,7 @@
       <div class="tile nap"><span id="last-nap-label">Last nap</span><b id="last-nap">–</b><small id="last-nap-note"></small></div>
     </section>
     <section class="totals" aria-label="Today's totals">
-      <h2>Today</h2>
+      <h2>Today <span id="sync-note"></span></h2>
       <dl>
         <div><dt>Pee</dt><dd id="t-pee"></dd></div>
         <div><dt>Poop</dt><dd id="t-poop"></dd></div>
@@ -66,7 +66,7 @@
         <label><input type="radio" name="unit" value="ml"><span>Millilitres</span></label>
       </fieldset>
       <button class="wide" id="export">Export to spreadsheet</button>
-      <p class="hint">Entries are saved only on this phone. Deleting the app deletes them, so export a copy now and then.</p>
+      <section id="sync-box" aria-label="Two phones"></section>
     </section>
   </main>
 

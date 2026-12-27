@@ -141,6 +141,17 @@ export function toInput(t) {
 }
 
 // ---------- Checks and export ----------
+// Is this really an entry? Used on anything that arrives from outside the phone.
+export function isValid(e) {
+  const time = (t) => Number.isSafeInteger(t) && t > 0;
+  if (!e || typeof e.id !== 'string' || !/^[0-9A-Za-z-]{1,64}$/.test(e.id)) return false;
+  if (!time(e.start) || !(e.end === null || time(e.end)) || !time(e.updatedAt)) return false;
+  if (typeof e.deleted !== 'boolean') return false;
+  if (e.type === 'diaper') return typeof e.pee === 'boolean' && typeof e.poop === 'boolean';
+  if (e.type === 'feed' && e.method === 'bottle') return Number.isFinite(e.ml);
+  return e.type === 'nap' || (e.type === 'feed' && ['left', 'right'].includes(e.method));
+}
+
 // Returns a message to show, or null when the entry is fine.
 export function problemWith(entry, entries, now) {
   const kind = kindOf(entry);

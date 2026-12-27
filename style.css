@@ -53,6 +53,7 @@ header { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .tile b.long { font-size: clamp(16px, 5vw, 21px); line-height: 1.55; }
 .totals { background: var(--card); border-radius: 16px; padding: 8px 12px; }
 .totals h2 { font-size: 13px; font-weight: 600; color: var(--soft); }
+#sync-note { float: right; font-weight: 400; }
 .totals dl { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 8px; }
 .totals dt { font-size: 13px; line-height: 1.25; color: var(--soft); }
 .totals dd { font-weight: 700; line-height: 1.2; white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -107,6 +108,10 @@ legend, .field > span { font-size: 15px; color: var(--soft); padding: 0 4px 4px;
 .seg label span { display: grid; place-items: center; min-height: 48px; padding: 0 12px; border-radius: 14px; background: var(--card); border: 2px solid var(--line); font-weight: 600; font-size: 16px; }
 .seg input:checked + span { background: var(--strong); color: var(--on-strong); border-color: var(--strong); }
 .seg input:focus-visible + span { outline: 3px solid var(--strong); outline-offset: 2px; }
+
+#sync-box { margin-top: 18px; }
+#sync-box h2, #sync-box p { font-size: 15px; color: var(--soft); font-weight: 400; padding: 0 4px 6px; }
+.code { font: 600 21px/1.7 ui-monospace, Menlo, monospace; text-align: center; background: var(--card); border-radius: 16px; padding: 12px 4px; margin: 12px 0; user-select: all; -webkit-user-select: all; }
 
 dialog { width: 100%; max-width: 520px; max-height: 92dvh; margin: auto auto 0; padding: 18px 16px calc(env(safe-area-inset-bottom) + 16px); border: 0; border-radius: 26px 26px 0 0; background: var(--bg); color: var(--text); overflow-y: auto; overscroll-behavior: contain; }
 dialog::backdrop { background: rgb(0 0 0 / .6); }

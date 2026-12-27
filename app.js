@@ -1,5 +1,6 @@
 import * as core from './core.js';
 import * as store from './store.js';
+import * as sync from './sync.js';
 
 const { KINDS, kindOf, isRunning, isTimed } = core;
 const $ = (id) => document.getElementById(id);
@@ -40,6 +41,7 @@ function save(changed) {
     return false;
   }
   refresh();
+  sync.push();
   return true;
 }
 
@@ -406,6 +408,97 @@ $('export').onclick = async () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 };
 
+// ---------- Two phones ----------
+function drawSync() {
+  const s = sync.status();
+  const waiting = s.waiting === 1 ? '1 change' : `${s.waiting} changes`;
+  set('sync-note', !s.on ? '' : s.ok ? 'Synced' : s.waiting ? 'Not synced yet' : !navigator.onLine ? 'Offline' : s.problem ? 'Not connected' : 'Connecting…');
+  const box = $('sync-box');
+  const mode = s.on ? 'on' : 'off';
+  if (box.dataset.mode !== mode) {
+    box.dataset.mode = mode;
+    box.innerHTML = s.on
+      ? `<h2>Two phones</h2><p id="sync-status" role="status"></p>
+        <div class="row"><button id="show-code">Show code</button><button id="stop-sync">Stop syncing</button></div>`
+      : `<h2>Two phones</h2><div class="row"><button id="share-log">Share this log</button><button id="join-log">Join with a code</button></div>
+        <p class="hint">Entries are saved only on this phone. Deleting the app deletes them, so export a copy now and then.</p>`;
+  }
+  if (s.on) {
+    set('sync-status', s.ok ? 'Synced. This phone is up to date.'
+      : [!navigator.onLine ? 'No internet right now.' : s.problem ?? 'Connecting…', s.waiting ? `${waiting} waiting to send. Saved safely on this phone.` : ''].join(' ').trim());
+  }
+}
+
+$('sync-box').onclick = (ev) => {
+  const id = ev.target.closest('button')?.id;
+  if (id === 'share-log') openShare();
+  if (id === 'join-log') openJoin();
+  if (id === 'show-code') openCode(sync.code());
+  if (id === 'stop-sync') openStop();
+};
+
+// Runs something that needs the internet, showing any trouble in the sheet.
+async function online(button, work) {
+  button.disabled = true;
+  $('problem').textContent = '';
+  let problem;
+  try { problem = await work(); } catch (err) { problem = `${sync.explain(err)} Try again.`; }
+  button.disabled = false;
+  if (problem && $('problem')) $('problem').textContent = problem;
+}
+
+function openShare() {
+  openSheet(`<h2>Share this log</h2>
+    <p>This makes a private code for the other phone. Entries are scrambled before they go online, and only phones with the code can read them.</p>
+    <p class="error" id="problem" role="alert"></p>
+    <div class="row"><button data-close>Cancel</button><button class="strong" id="make-code">Make a code</button></div>`);
+  $('make-code').onclick = (ev) => online(ev.currentTarget, async () => { openCode(await sync.share()); });
+}
+
+function openCode(code) {
+  const groups = code.split('-');
+  openSheet(`<h2>Your private code</h2>
+    <p class="code">${groups.slice(0, 4).join('-')}-<br>${groups.slice(4).join('-')}</p>
+    <p>On the other phone, open Settings, then <b>Join with a code</b>. Anyone with this code can see and change the log.</p>
+    <p class="hint"><b>Keep a copy somewhere besides your phones.</b> It's the only way to get the log back if you lose them.</p>
+    <p class="error" id="problem" role="alert"></p>
+    <div class="row"><button data-close>Close</button><button class="strong" id="send-code">Send or copy</button></div>`);
+  $('send-code').onclick = async () => {
+    try {
+      if (navigator.share) await navigator.share({ text: code });
+      else {
+        await navigator.clipboard.writeText(code);
+        $('send-code').textContent = 'Copied';
+      }
+    } catch (err) {
+      if (err.name !== 'AbortError') $('problem').textContent = "Couldn't send it. Press and hold the code to copy it.";
+    }
+  };
+}
+
+function openJoin() {
+  openSheet(`<h2>Join with a code</h2><form id="join" novalidate>
+    <p>Anything already logged on this phone is added to the shared log.</p><br>
+    <label class="field"><span>Private code</span><input name="code" type="text" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false"></label>
+    <p class="error" id="problem" role="alert"></p>
+    <div class="row"><button type="button" data-close>Cancel</button><button class="strong" id="join-go">Join</button></div></form>`);
+  $('join').onsubmit = (ev) => {
+    ev.preventDefault();
+    online($('join-go'), async () => {
+      const problem = await sync.join($('join').elements.code.value);
+      if (!problem) { sheet.close(); toast('Connected to the shared log', false); }
+      return problem;
+    });
+  };
+}
+
+function openStop() {
+  openSheet(`<h2>Stop syncing?</h2>
+    <p>This phone keeps its entries but stops sending and receiving. The other phone isn't affected. You'll need the code to reconnect.</p>
+    <div class="row"><button data-close>Keep syncing</button><button class="danger" id="stop-now">Stop syncing</button></div>`);
+  $('stop-now').onclick = () => { sync.stop(); sheet.close(); };
+}
+
 // ---------- Start ----------
 const installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
 $('install').hidden = installed || !/iPhone|iPad|Android/.test(navigator.userAgent);
@@ -415,5 +508,7 @@ refresh();
 setInterval(() => { if (!document.hidden) tick(); }, 1000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
 store.onOutsideChange(refresh);
+drawSync();
+sync.init({ changed: refresh, status: drawSync });
 navigator.storage?.persist?.().catch(() => {});
 navigator.serviceWorker?.register('sw.js').catch(() => {});
